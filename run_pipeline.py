@@ -20,12 +20,9 @@ STEPS = {
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--only", nargs="+", choices=STEPS)
-ap.add_argument("--skip", nargs="+", default=["online"], choices=STEPS)
+ap.add_argument("--skip", nargs="+", default=[], choices=STEPS)
 ap.add_argument("--finalize", metavar="LS_EXPORT_JSON")
-ap.add_argument("--enable-online", action="store_true", help="Only use after verifying source terms permit this collection and ML use")
 a = ap.parse_args()
-if a.enable_online or (a.only and "online" in a.only):
-    a.skip = [s for s in a.skip if s != "online"]
 
 def run(args):
     print("\n>>>", "python", *args, flush=True)
