@@ -1,0 +1,30 @@
+# --- core (stages 1, 2, 3 basics, 5) ---
+numpy>=1.26
+pandas>=2.1
+pyarrow>=15
+pillow>=10.3
+imagehash>=4.3
+opencv-python-headless>=4.9
+scikit-learn>=1.4
+scipy>=1.11
+requests>=2.31
+pyyaml>=6.0
+tqdm>=4.66
+kaggle>=1.6            # Kaggle CLI
+
+# --- online collection (stage 1b) ---
+ddgs>=9.0              # successor of duckduckgo-search (the old name still works as a fallback)
+icrawler>=0.6.7        # optional Bing backend
+
+# --- ML stages (2d CLIP, 3 masks, 4 auto-label) -- install torch first for your CUDA/CPU ---
+torch>=2.5.1
+torchvision
+open_clip_torch>=2.24
+rembg[cpu]>=2.0.57     # use rembg[gpu] if you have CUDA + onnxruntime-gpu
+huggingface_hub>=0.23
+# SAM 2 (not on PyPI as a stable wheel; install from GitHub):
+#   pip install "git+https://github.com/facebookresearch/sam2.git"
+
+# --- versioning / QA ---
+dvc>=3.50
+label-studio>=1.12     # optional, run in its own venv if dependency conflicts appear

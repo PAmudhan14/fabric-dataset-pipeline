@@ -1,0 +1,9 @@
+/data/raw
+/data/processed
+/data/final
+/data/manifest
+/data/interim
+data_smoke/
+__pycache__/
+*.pyc
+.venv/

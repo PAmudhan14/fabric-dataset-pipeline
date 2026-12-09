@@ -1,0 +1,145 @@
+# ------------------------------------------------------------------ paths
+paths:
+  data_dir: data
+  raw_dir: data/raw
+  interim_dir: data/interim
+  processed_dir: data/processed
+  final_dir: data/final
+  manifest: data/manifest/manifest.parquet
+
+# ------------------------------------------------------------------ stage 1: collect
+seed:
+  kaggle_slug: agrigorev/clothing-dataset-full
+  raw_subdir: kaggle_clothing          # -> data/raw/kaggle_clothing (kept exactly as Kaggle ships it)
+  license: "CC0-1.0 (per dataset owner; re-check the Kaggle page)"
+  # Kaggle "label" -> our class. null = not a garment/fabric target, skip.
+  # NOTE: use the *original* resolution folder; the compressed one is ~400px and would fail the 512px gate.
+  label_map:
+    "T-Shirt": tshirt
+    "Longsleeve": longsleeve
+    "Pants": pants
+    "Shorts": shorts
+    "Shirt": shirt
+    "Dress": dress
+    "Skirt": skirt
+    "Outwear": outwear
+    "Top": top
+    "Polo": polo
+    "Blouse": blouse
+    "Hoodie": hoodie
+    "Blazer": blazer
+    "Body": bodysuit
+    "Undershirt": undershirt
+    "Shoes": null
+    "Hat": null
+    "Other": null
+    "Not sure": null
+    "Skip": null
+
+online:
+  per_query: 60               # images requested per query per backend
+  min_side_hint: 512
+  request_timeout: 30
+  sleep_between_calls: 1.0    # polite rate limiting (seconds)
+  pexels_size: large2x        # original | large2x | large
+  unsplash_size: full         # raw | full | regular
+  ddg_license_filter: Share   # Any | Public | Share | ShareCommercially | Modify | ModifyCommercially
+  # query -> class. These class names are a *weak* label; the human QA pass is what makes them final.
+  queries:
+    fabric_swatch:
+      - "fabric swatch flat lay"
+      - "textile sample top view plain background"
+      - "fabric seam close up flat lay"
+    panel_round:
+      - "round fabric circle cut flat lay"
+      - "circular cloth piece top view"
+    kerchief_square:
+      - "square bandana flat lay"
+      - "square handkerchief flat lay white background"
+      - "square silk scarf flat lay"
+    panel_pattern_piece:
+      - "sewing pattern pieces cut fabric flat lay"
+      - "cut fabric pieces for sewing top view"
+    tshirt:
+      - "t-shirt flat lay plain background"
+    pants:
+      - "trousers flat lay top view"
+
+# ------------------------------------------------------------------ stage 2: clean
+clean:
+  min_short_side: 512
+  phash_size: 8                 # 64-bit pHash
+  phash_drop_dist: 4            # <= this Hamming distance => near-duplicate, keep the biggest one
+  phash_group_dist: 10          # <= this => same cluster for train/val/test leakage control
+clip:
+  model: ViT-B-32
+  pretrained: laion2b_s34b_b79k
+  batch_size: 64
+  keep_threshold: 0.55          # sum of "good flat-lay" prompt probabilities
+  watermark_max: 0.30
+  prompts:
+    good:
+      - "a flat lay photo of a garment on a plain surface"
+      - "a clothing item laid flat on a table, top view"
+      - "a piece of fabric laid flat, top view"
+      - "a cut fabric panel on a table"
+    worn:
+      - "a person wearing clothes"
+      - "a model posing in an outfit"
+      - "a mannequin wearing clothes"
+    hanger:
+      - "clothes on a hanger"
+      - "clothes hanging on a rack"
+    clutter:
+      - "a messy pile of clothes"
+      - "a cluttered room with many objects"
+      - "a collage of several photos"
+      - "folded clothes in a stack"
+    watermark:
+      - "a stock photo with a watermark"
+      - "a photo with a text overlay or logo"
+
+# ------------------------------------------------------------------ stage 3: preprocess
+preprocess:
+  target_size: 1024
+  pad_color: [114, 114, 114]
+  image_format: jpg             # jpg (q95, small) or png (lossless, big)
+  jpg_quality: 95
+  rembg_model: isnet-general-use   # birefnet-general is slower but sharper
+  min_fg_ratio: 0.03            # mask covers less than this => probably failed
+  max_fg_ratio: 0.92            # mask covers more than this => no background found
+  max_border_touch: 0.35        # share of mask perimeter on the frame (garment cut off)
+
+# ------------------------------------------------------------------ stage 4: label
+autolabel:
+  sam2_model: facebook/sam2.1-hiera-base-plus   # large = better, needs a GPU
+  min_sam_score: 0.80
+  min_iou_with_rembg: 0.70      # lower => flagged for priority review
+  approx_epsilon: 0.002         # polygon simplification (fraction of perimeter)
+  min_part_area_frac: 0.01      # ignore mask islands smaller than 1% of the largest part
+
+classes:   # fixed order => stable category ids (COCO id = index+1, YOLO id = index)
+  - tshirt
+  - longsleeve
+  - shirt
+  - polo
+  - top
+  - blouse
+  - hoodie
+  - outwear
+  - blazer
+  - dress
+  - skirt
+  - pants
+  - shorts
+  - bodysuit
+  - undershirt
+  - kerchief_square
+  - panel_round
+  - panel_pattern_piece
+  - fabric_swatch
+
+# ------------------------------------------------------------------ stage 5: split / export
+split:
+  ratios: {train: 0.70, val: 0.15, test: 0.15}
+  seed: 42
