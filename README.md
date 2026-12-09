@@ -34,7 +34,7 @@ python -m tests.smoke_test                         # offline check of the plumbi
 | 4c | `python -m src.s4_labelstudio from-export export.json` | approved tasks -> `coco_approved.json`, `review_status` in manifest |
 | 5 | `python -m src.s5_split_export` | 70/15/15 split, COCO + YOLO-seg, final manifest |
 
-`python run_pipeline.py` chains 1-4b; `python run_pipeline.py --finalize export.json` does 4c + 5.
+`python run_pipeline.py` chains 1-4b, skipping online collection by default; `python run_pipeline.py --finalize export.json` does 4c + 5.
 Nothing is ever deleted: dropped images stay in the manifest with `status=dropped` and a `drop_reason`.
 
 ## Label Studio QA
@@ -72,4 +72,28 @@ dvc push && git tag dataset-v1
 * **The Kaggle seed is mostly worn / floor / bed photos**, so expect CLIP to drop a large share; that is why stage 1b exists. Tune `clip.keep_threshold` using `data/interim/contact_sheets/clip_borderline.jpg`.
 * White garment on white table defeats background removal: those images fail `bg_ok` (low `fg_ratio`) and are dropped as `bad_foreground`; rerun with `--keep-bad-fg` if you prefer to rescue them by hand.
 * pHash groups use single linkage; if one group exceeds ~5% of the data (the script warns), lower `clean.phash_group_dist`.
-* Seams are not polygons. This pipeline labels the garment/panel *boundary*; stitch lines need a separate polyline label type.
+* Seams are not polygons. Actual stitch lines need separate human-reviewed polyline annotations. The candidate exporter below is not seam ground truth.
+
+
+## Permission-cleared collection and candidate stitch paths
+
+The default runner skips stock APIs and search scraping. Do not use those sources for ML without verifying their current terms and obtaining required authorization. To fill class gaps, photograph your own flat-lay garments and panels or obtain explicitly authorized photos. Register them with:
+
+```bash
+python -m src.s1_collect_authorized authorized_images.csv
+```
+
+CSV header: `file,source_url,license,author,query_class,permission_reference`.
+The operator must verify the permission evidence, including redistribution rights. Raw bytes and SHA256 are preserved.
+
+After human QA and final export:
+
+```bash
+python -m src.s6_stitch_candidates --inset-px 8
+```
+
+This writes candidate closed polylines in `data/final/stitch_candidates/{train,val,test}.json`, in normalized canvas pixel coordinates. Candidates are explicitly unreviewed; they are not observed seams, and pixels do not establish physical seam allowance. Calibration and human review are required before any physical sewing use.
+
+## Release status
+
+This repository contains pipeline source code. A real dataset release requires successful downloads, model inference, actual human annotation approval, license verification, validation, and DVC storage configuration. The synthetic smoke test is not evidence of real-data quality.
